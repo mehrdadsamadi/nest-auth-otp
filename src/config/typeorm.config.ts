@@ -15,7 +15,13 @@ export class TypeOrmDbConfig implements TypeOrmOptionsFactory {
       host: this.configService.get<string>(`${ConfigKeys.Db}.host`),
       username: this.configService.get<string>(`${ConfigKeys.Db}.username`),
       password: this.configService.get<string>(`${ConfigKeys.Db}.password`),
+      database: this.configService.get<string>(`${ConfigKeys.Db}.database`),
       synchronize: true,
+      autoLoadEntities: false,
+      entities: [
+        'dist/**/**/**/*.entity{.ts,.js}',
+        'dist/**/**/*.entity{.ts,.js}',
+      ],
     };
   }
 }

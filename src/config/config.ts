@@ -3,10 +3,16 @@ import { registerAs } from '@nestjs/config';
 export enum ConfigKeys {
   App = 'App',
   Db = 'Db',
+  Jwt = 'Jwt',
 }
 
 const AppConfig = registerAs(ConfigKeys.App, () => ({
   port: 3000,
+}));
+
+const JwtConfig = registerAs(ConfigKeys.Jwt, () => ({
+  accessTokenSecret: '1379',
+  refreshTokenSecret: '1379',
 }));
 
 const DbConfig = registerAs(ConfigKeys.Db, () => ({
@@ -17,4 +23,4 @@ const DbConfig = registerAs(ConfigKeys.Db, () => ({
   database: 'nest-auth-otp',
 }));
 
-export const configurations = [AppConfig, DbConfig];
+export const configurations = [AppConfig, DbConfig, JwtConfig];
