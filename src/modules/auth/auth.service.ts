@@ -13,6 +13,11 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { ConfigKeys } from '../../config/config';
 
+interface TokensPayload {
+  userId: number;
+  mobile: string;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -117,7 +122,7 @@ export class AuthService {
     await this.userRepository.save(user);
   }
 
-  generateJwtTokens(payload: { userId: number; mobile: string }) {
+  generateJwtTokens(payload: TokensPayload) {
     const accessToken = this.jwtService.sign(payload, {
       secret: this.configService.get<string>(
         `${ConfigKeys.Jwt}.accessTokenSecret`,
@@ -133,5 +138,31 @@ export class AuthService {
     });
 
     return { accessToken, refreshToken };
+  }
+
+  async validateAccessToken(token: string) {
+    try {
+      const payload = this.jwtService.verify<TokensPayload>(token, {
+        secret: this.configService.get<string>(
+          `${ConfigKeys.Jwt}.accessTokenSecret`,
+        ),
+      });
+
+      if (typeof payload === 'object' && payload?.userId) {
+        const user = await this.userRepository.findOneBy({
+          id: payload.userId,
+        });
+
+        if (!user) {
+          throw new UnauthorizedException('ابندا وارد حساب کاربری خود شوید.');
+        }
+
+        return user;
+      }
+
+      throw new UnauthorizedException('ابندا وارد حساب کاربری خود شوید.');
+    } catch (error) {
+      throw new UnauthorizedException('ابندا وارد حساب کاربری خود شوید.');
+    }
   }
 }
