@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -7,11 +8,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { UserEntity } from '../user/entities/user.entity';
 import { Repository } from 'typeorm';
 import { OtpEntity } from '../user/entities/otp.entity';
-import { CheckOtpDto, SendOtpDto } from './dto/auth.dto';
+import { CheckOtpDto, SendOtpDto } from './dto/otp.dto';
 import { randomInt } from 'crypto';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { ConfigKeys } from '../../config/config';
+import { SignupDto } from './dto/basic.dto';
+import { genSaltSync, hashSync } from 'bcrypt';
 
 interface TokensPayload {
   userId: number;
@@ -94,6 +97,41 @@ export class AuthService {
     };
   }
 
+  async signup(signupDto: SignupDto) {
+    const { first_name, last_name, email, password, mobile } = signupDto;
+
+    await this.checkEmail(email);
+    await this.checkMobile(mobile);
+
+    const hashedPassword = this.generateHashedPassword(password);
+
+    const user = this.userRepository.create({
+      first_name,
+      last_name,
+      email,
+      password: hashedPassword,
+      mobile,
+      mobile_verified: false,
+    });
+
+    await this.userRepository.save(user);
+
+    return {
+      message: 'ثبت نام با موفقیت انجام شد.',
+    };
+  }
+
+  async checkEmail(email: string) {
+    const user = await this.userRepository.findOneBy({ email });
+
+    if (user) throw new ConflictException('این ایمیل قبلا ثبت نام شده است.');
+  }
+  async checkMobile(mobile: string) {
+    const user = await this.userRepository.findOneBy({ mobile });
+
+    if (user) throw new ConflictException('این موبایل قبلا ثبت نام شده است.');
+  }
+
   async createOtp(user: UserEntity) {
     const expiresIn = new Date(new Date().getTime() + 1000 * 60 * 2);
     const code = randomInt(10000, 99999).toString();
@@ -122,24 +160,6 @@ export class AuthService {
     await this.userRepository.save(user);
   }
 
-  generateJwtTokens(payload: TokensPayload) {
-    const accessToken = this.jwtService.sign(payload, {
-      secret: this.configService.get<string>(
-        `${ConfigKeys.Jwt}.accessTokenSecret`,
-      ),
-      expiresIn: '30d',
-    });
-
-    const refreshToken = this.jwtService.sign(payload, {
-      secret: this.configService.get<string>(
-        `${ConfigKeys.Jwt}.refreshTokenSecret`,
-      ),
-      expiresIn: '1y',
-    });
-
-    return { accessToken, refreshToken };
-  }
-
   async validateAccessToken(token: string) {
     try {
       const payload = this.jwtService.verify<TokensPayload>(token, {
@@ -164,5 +184,28 @@ export class AuthService {
     } catch (error) {
       throw new UnauthorizedException('ابندا وارد حساب کاربری خود شوید.');
     }
+  }
+
+  generateJwtTokens(payload: TokensPayload) {
+    const accessToken = this.jwtService.sign(payload, {
+      secret: this.configService.get<string>(
+        `${ConfigKeys.Jwt}.accessTokenSecret`,
+      ),
+      expiresIn: '30d',
+    });
+
+    const refreshToken = this.jwtService.sign(payload, {
+      secret: this.configService.get<string>(
+        `${ConfigKeys.Jwt}.refreshTokenSecret`,
+      ),
+      expiresIn: '1y',
+    });
+
+    return { accessToken, refreshToken };
+  }
+
+  generateHashedPassword(password: string) {
+    const salt = genSaltSync(10);
+    return hashSync(password, salt);
   }
 }

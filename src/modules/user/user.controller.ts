@@ -6,14 +6,14 @@ import {
   Param,
   Patch,
   Post,
-  Req,
   UseGuards,
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { AuthGuard } from '../auth/guards/auth.guard';
-import { Request } from 'express';
+import { User } from '../../common/decorators/user.decorator';
+import { UserEntity } from './entities/user.entity';
 
 @Controller('user')
 @UseGuards(AuthGuard)
@@ -30,14 +30,14 @@ export class UserController {
     return this.userService.findAll();
   }
 
+  @Get('profile')
+  profile(@User() user: UserEntity) {
+    return user;
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.userService.findOne(+id);
-  }
-
-  @Get('profile')
-  profile(@Req() request: Request) {
-    return request.user;
   }
 
   @Patch(':id')
