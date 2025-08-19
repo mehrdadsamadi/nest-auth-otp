@@ -13,8 +13,8 @@ import { randomInt } from 'crypto';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { ConfigKeys } from '../../config/config';
-import { SignupDto } from './dto/basic.dto';
-import { genSaltSync, hashSync } from 'bcrypt';
+import { LoginDto, SignupDto } from './dto/basic.dto';
+import { compareSync, genSaltSync, hashSync } from 'bcrypt';
 
 interface TokensPayload {
   userId: number;
@@ -118,6 +118,30 @@ export class AuthService {
 
     return {
       message: 'ثبت نام با موفقیت انجام شد.',
+    };
+  }
+
+  async login(loginDto: LoginDto) {
+    const { email, password } = loginDto;
+
+    const user = await this.userRepository.findOneBy({ email });
+
+    if (!user) {
+      throw new UnauthorizedException('نام کاربری یا کلمه عبور صحیح نمیباشد.');
+    }
+
+    if (!compareSync(password, user.password)) {
+      throw new UnauthorizedException('نام کاربری یا کلمه عبور صحیح نمیباشد.');
+    }
+
+    const { accessToken, refreshToken } = this.generateJwtTokens({
+      userId: user.id,
+      mobile: user.mobile,
+    });
+
+    return {
+      accessToken,
+      refreshToken,
     };
   }
 
